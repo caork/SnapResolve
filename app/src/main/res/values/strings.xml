@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">VPU Transcoder</string>
+    <string name="pick_input">Pick input</string>
+    <string name="pick_output">Pick output</string>
+    <string name="start_transcode">Start Transcode</string>
+</resources>
