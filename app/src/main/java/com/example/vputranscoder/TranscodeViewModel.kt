@@ -265,7 +265,8 @@ class TranscodeViewModel(
                         errorMessage = null,
                         processedMs = 0L,
                         durationMs = null,
-                        statistics = TranscodeStatistics.Empty
+                        statistics = TranscodeStatistics.Empty,
+                        progressFractionOverride = 0f
                     )
                 }
 
@@ -281,10 +282,11 @@ class TranscodeViewModel(
                         state.logLines
                     }
                     state.copy(
-                        durationMs = duration ?: 10_000L,
+                        durationMs = duration,
                         logLines = withDurationMessage.appendLog(
                             "Starting Media3 transformer using ${codec.encoderName} (decoder ${codec.decoderName})."
-                        )
+                        ),
+                        progressFractionOverride = if (duration == null) 0f else null
                     )
                 }
 
@@ -294,6 +296,21 @@ class TranscodeViewModel(
                     outputPath = stagedOutput.absolutePath,
                     codec = codec,
                     settings = snapshot.settings,
+                    onProgress = { fraction ->
+                        _uiState.update { state ->
+                            val clamped = fraction.coerceIn(0f, 1f)
+                            val total = state.durationMs
+                            if (total != null && total > 0) {
+                                val processed = (total * clamped).toLong()
+                                state.copy(
+                                    processedMs = processed.coerceAtLeast(state.processedMs),
+                                    progressFractionOverride = null
+                                )
+                            } else {
+                                state.copy(progressFractionOverride = clamped)
+                            }
+                        }
+                    },
                     onLog = { line ->
                         _uiState.update { state ->
                             state.copy(logLines = state.logLines.appendLog(line))
@@ -308,6 +325,7 @@ class TranscodeViewModel(
                         stage = TranscodeStage.Completed,
                         processedMs = it.durationMs ?: it.processedMs,
                         statistics = TranscodeStatistics.Empty,
+                        progressFractionOverride = null,
                         logLines = it.logLines.appendLog("Transcode completed successfully."),
                         isSettingsDirty = computeDirty(
                             it.selectedCodecId,
@@ -322,7 +340,8 @@ class TranscodeViewModel(
                     it.copy(
                         stage = TranscodeStage.Idle,
                         logLines = it.logLines.appendLog("Transcode cancelled."),
-                        statistics = TranscodeStatistics.Empty
+                        statistics = TranscodeStatistics.Empty,
+                        progressFractionOverride = null
                     )
                 }
                 throw cancel
@@ -331,7 +350,8 @@ class TranscodeViewModel(
                     it.copy(
                         stage = TranscodeStage.Failed,
                         errorMessage = error.message ?: "Unexpected error",
-                        statistics = TranscodeStatistics.Empty
+                        statistics = TranscodeStatistics.Empty,
+                        progressFractionOverride = null
                     )
                 }
             } finally {

@@ -22,7 +22,8 @@ data class TranscodeUiState(
     val processedMs: Long = 0L,
     val statistics: TranscodeStatistics = TranscodeStatistics.Empty,
     val logLines: List<String> = emptyList(),
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val progressFractionOverride: Float? = null
 ) {
     val availableCodecs: List<CodecOption> get() = codecOptions
     val targetCodecId: String? get() = selectedCodecId
@@ -44,6 +45,7 @@ data class TranscodeUiState(
     val progressFraction: Float
         get() = when {
             stage != TranscodeStage.Running -> 0f
+            progressFractionOverride != null -> progressFractionOverride.coerceIn(0f, 1f)
             durationMs == null || durationMs == 0L -> 0f
             else -> (processedMs.coerceAtMost(durationMs).toFloat() / durationMs)
         }
@@ -51,6 +53,10 @@ data class TranscodeUiState(
     val progressMessage: String
         get() = when {
             stage != TranscodeStage.Running -> ""
+            progressFractionOverride != null && (durationMs == null || durationMs == 0L) -> {
+                val percent = ((progressFractionOverride ?: 0f) * 100).toInt().coerceIn(0, 100)
+                "$percent% complete"
+            }
             durationMs != null -> {
                 val current = processedMs / 1000
                 val total = durationMs / 1000

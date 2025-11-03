@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
@@ -56,8 +57,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.example.vputranscoder.TranscodeStage
 import com.example.vputranscoder.TranscodeUiState
@@ -671,21 +674,29 @@ private fun StatusCard(
             )
             Text(state.progressMessage, style = MaterialTheme.typography.bodySmall)
 
-            UsageIndicator(
-                title = "GPU",
-                progress = (stats.fps?.div(60.0)?.coerceIn(0.0, 1.0) ?: 0.0).toFloat(),
-                detail = stats.fps?.let { "%.1f fps".format(it) } ?: "Waiting"
-            )
-            UsageIndicator(
-                title = "CPU",
-                progress = stats.speed?.let { (1.0 / it).coerceIn(0.0, 1.0) }?.toFloat() ?: 0f,
-                detail = stats.speed?.let { "${"%.2f".format(it)}x" } ?: "N/A"
-            )
-            UsageIndicator(
-                title = "VPU",
-                progress = stats.bitrateKbps?.div(40000.0)?.coerceIn(0.0, 1.0)?.toFloat() ?: 0f,
-                detail = stats.bitrateKbps?.let { "${it.roundToInt()} kbps" } ?: "N/A"
-            )
+            if (stats.hasMetrics) {
+                UsageIndicator(
+                    title = "GPU",
+                    progress = (stats.fps?.div(60.0)?.coerceIn(0.0, 1.0) ?: 0.0).toFloat(),
+                    detail = stats.fps?.let { "%.1f fps".format(it) } ?: "Waiting"
+                )
+                UsageIndicator(
+                    title = "CPU",
+                    progress = stats.speed?.let { (1.0 / it).coerceIn(0.0, 1.0) }?.toFloat() ?: 0f,
+                    detail = stats.speed?.let { "${"%.2f".format(it)}x" } ?: "N/A"
+                )
+                UsageIndicator(
+                    title = "VPU",
+                    progress = stats.bitrateKbps?.div(40000.0)?.coerceIn(0.0, 1.0)?.toFloat() ?: 0f,
+                    detail = stats.bitrateKbps?.let { "${it.roundToInt()} kbps" } ?: "N/A"
+                )
+            } else {
+                Text(
+                    text = "Hardware telemetry is unavailable for this transcoder.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             if (state.stage == TranscodeStage.Running) {
                 Button(onClick = onCancel) {
@@ -715,9 +726,25 @@ private fun UsageIndicator(
 
 @Composable
 private fun LogCard(state: TranscodeUiState) {
+    val clipboard = LocalClipboardManager.current
+    val combinedLog = remember(state.logLines) { state.logLines.joinToString("\n") }
     ElevatedCard {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Session log", style = MaterialTheme.typography.titleMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Session log", style = MaterialTheme.typography.titleMedium)
+                TextButton(
+                    onClick = { clipboard.setText(AnnotatedString(combinedLog)) },
+                    enabled = combinedLog.isNotBlank()
+                ) {
+                    Icon(Icons.Default.ContentCopy, contentDescription = null)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Copy log")
+                }
+            }
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()

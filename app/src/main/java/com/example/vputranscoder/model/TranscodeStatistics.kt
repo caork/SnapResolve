@@ -7,6 +7,9 @@ data class TranscodeStatistics(
     val videoQuality: Double? = null,
     val frameNumber: Long? = null
 ) {
+    val hasMetrics: Boolean
+        get() = fps != null || speed != null || bitrateKbps != null || videoQuality != null || frameNumber != null
+
     companion object {
         val Empty = TranscodeStatistics()
     }
